@@ -252,3 +252,24 @@ DAILY USE (after the first setup)
                            cd frontend; npm ci; npm run build
 
 ==============================================================================
+
+
+
+
+==============================================================================
+Restart tripmate-ai 
+
+
+docker restart tripmate-ai
+
+cd /var/www/tripmate-ai
+
+git pull origin tripmate-ai-publish
+
+docker compose -f docker-compose.prod.yml up -d --build
+
+docker ps --filter name=tripmate-ai
+
+docker logs --tail 50 tripmate-ai
+
+curl -s https://tripmate-ai.jagoindia.in/health

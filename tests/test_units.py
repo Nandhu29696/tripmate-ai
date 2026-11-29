@@ -54,6 +54,33 @@ def test_constraints_are_sanitised():
     assert len(cleaned["special_preferences"]) == 10
 
 
+def test_database_url_uses_postgres_environment(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("POSTGRES_HOST", "localhost")
+    monkeypatch.setenv("POSTGRES_PORT", "5432")
+    monkeypatch.setenv("POSTGRES_DB", "tripmate")
+    monkeypatch.setenv("POSTGRES_USER", "trip mate")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p@ss:/word")
+    monkeypatch.delenv("POSTGRES_SSLMODE", raising=False)
+
+    from urllib.parse import parse_qs, unquote, urlsplit
+
+    url = config.get_database_url()
+    parsed = urlsplit(url)
+    assert parsed.hostname == "localhost"
+    assert parsed.port == 5432
+    assert unquote(parsed.username) == "trip mate"
+    assert unquote(parsed.password) == "p@ss:/word"
+    assert parsed.path == "/tripmate"
+    assert parse_qs(parsed.query) == {"sslmode": ["disable"]}
+
+
+def test_database_url_prefers_explicit_url(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@db/tripmate")
+    monkeypatch.setenv("POSTGRES_DB", "ignored")
+    assert config.get_database_url() == "postgresql://user:pass@db/tripmate?sslmode=require"
+
+
 def test_routing_runs_selected_research_agents_in_parallel():
     state = {"guardrail_allowed": True, "selected_agents": ["weather_agent", "flight_agent", "itinerary_agent"]}
     assert backend.route_from_supervisor(state) == ["flight_agent", "weather_agent"]

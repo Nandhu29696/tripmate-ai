@@ -14,6 +14,7 @@ import secrets
 import uuid
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 import certifi
 from dotenv import load_dotenv
@@ -197,14 +198,33 @@ def _ephemeral_secret() -> str:
 
 def get_database_url() -> str:
     database_url = os.getenv("DATABASE_URL")
-    if not database_url:
+    if database_url:
+        if "sslmode=" not in database_url:
+            separator = "&" if "?" in database_url else "?"
+            database_url = f"{database_url}{separator}sslmode=require"
+        return database_url
+
+    database_name = os.getenv("POSTGRES_DB")
+    username = os.getenv("POSTGRES_USER")
+    password = os.getenv("POSTGRES_PASSWORD")
+    if database_name is None or username is None or password is None:
         raise ValueError(
-            "DATABASE_URL is missing. Add a PostgreSQL connection URL to .env."
+            "Set DATABASE_URL or configure POSTGRES_DB, POSTGRES_USER, and "
+            "POSTGRES_PASSWORD in .env."
         )
-    if "sslmode=" not in database_url:
-        separator = "&" if "?" in database_url else "?"
-        database_url = f"{database_url}{separator}sslmode=require"
-    return database_url
+
+    host = os.getenv("POSTGRES_HOST") or "localhost"
+    port = os.getenv("POSTGRES_PORT") or "5432"
+    sslmode = os.getenv("POSTGRES_SSLMODE")
+    if not sslmode:
+        sslmode = "disable" if host.lower() in {"localhost", "127.0.0.1", "::1"} else "require"
+
+    url_host = f"[{host}]" if ":" in host and not host.startswith("[") else host
+    credentials = f"{quote(username, safe='')}:{quote(password, safe='')}"
+    return (
+        f"postgresql://{credentials}@{url_host}:{port}/"
+        f"{quote(database_name, safe='')}?sslmode={quote(sslmode, safe='')}"
+    )
 
 
 def require_env(name: str) -> str:

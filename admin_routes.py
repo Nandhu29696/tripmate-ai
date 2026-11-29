@@ -276,16 +276,21 @@ def system_info(admin: dict = Depends(current_admin)):
         "integrations": {
             "google_sign_in": oauth_google.configured(),
             "email_delivery": bool(config.SMTP_HOST),
-            "database_ssl": "sslmode=disable" not in config.get_database_url() if _has_db_url() else None,
+            "database_ssl": "sslmode=disable" not in config.get_database_url() if _has_database_config() else None,
         },
         "password_policy": {"min_length": config.MIN_PASSWORD_LENGTH, "roles": list(accounts.ROLES)},
     }
 
 
-def _has_db_url() -> bool:
+def _has_database_config() -> bool:
     import os
 
-    return bool(os.getenv("DATABASE_URL"))
+    if os.getenv("DATABASE_URL"):
+        return True
+    return all(
+        os.getenv(name) is not None
+        for name in ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD")
+    )
 
 
 @router.post("/system/purge")
